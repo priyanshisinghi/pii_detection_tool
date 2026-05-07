@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>PII Detection Tool</title>
+  <!-- jsPDF for PDF export -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    :root{
+      --bg:#f3f4f6;--card:#fff;--text:#111827;--muted:#6b7280;--accent:#3b82f6;--success:#10b981;
+    }
+    [data-theme="dark"]{
+      --bg:#0b1220;--card:#071226;--text:#e6eef8;--muted:#9aa9bf;--accent:#60a5fa;--success:#34d399;
+    }
+    *{box-sizing:border-box}
+    body{font-family:Inter,system-ui,Arial; background:var(--bg); color:var(--text); margin:0; padding:24px}
+    .wrap{max-width:1100px;margin:0 auto}
+    .top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+    h1{margin:0 0 6px;font-size:20px}
+    p.lead{margin:0;color:var(--muted)}
+    .card{background:var(--card);border-radius:10px;padding:16px;margin-top:18px;box-shadow:0 6px 20px rgba(2,6,23,0.08)}
+    .controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+    .btn{background:var(--accent);color:white;padding:8px 12px;border:none;border-radius:8px;cursor:pointer}
+    .btn.secondary{background:#6b7280}
+    input[type=file]{display:none}
+    .filelabel{display:inline-block;padding:8px 12px;border-radius:8px;background:#e6eef8;color:var(--text);cursor:pointer}
+    .grid{display:grid;grid-template-columns:320px 1fr;gap:16px;margin-top:16px}
+    .panel{padding:12px;border-radius:8px}
+    .left .panel{background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);}
+    .stats{display:flex;flex-direction:column;gap:8px}
+    .stat{display:flex;justify-content:space-between;padding:8px;background:rgba(0,0,0,0.03);border-radius:8px}
+    label.switch{display:flex;align-items:center;gap:8px}
+    textarea,input[type=text]{width:100%;padding:8px;border-radius:6px;border:1px solid #e6eef8;background:transparent;color:var(--text)}
+    .results{white-space:pre-wrap;font-family:Consolas,monospace;background:var(--card);padding:12px;border-radius:8px;min-height:240px;border:1px solid rgba(0,0,0,0.04)}
+    .toolbar{display:flex;gap:8px;flex-wrap:wrap}
+    .small{font-size:13px;color:var(--muted)}
+    .badge{display:inline-block;padding:4px 8px;border-radius:999px;background:rgba(59,130,246,0.12);color:var(--accent);font-size:12px}
+    .dashboard{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+    .dash-card{flex:1;padding:10px;border-radius:8px;background:rgba(59,130,246,0.04)}
+    footer{margin-top:20px;text-align:center;color:var(--muted);font-size:13px}
+    @media (max-width:900px){.grid{grid-template-columns:1fr}}
+  </style>
+</head>
+<body data-theme="light">
+  <div class="wrap">
+    <div class="top">
+      <div>
+        <h1>PII Detection Tool</h1>
+      </div>
+      <div class="controls">
+        <label class="filelabel" id="dropZone">Drop files here or <span style="text-decoration:underline;cursor:pointer" onclick="document.getElementById('fileElem').click()">browse</span></label>
+        <input id="fileElem" type="file" accept=".txt" multiple onchange="handleFiles(this.files)">
+        <button class="btn" onclick="startScan()">Scan Selected</button>
+        <button class="btn secondary" id="clearBtn" onclick="clearAll()">Clear</button>
+        <button class="btn secondary" onclick="toggleTheme()" id="themeBtn">Dark</button>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="left">
+        <div class="card panel">
+          <div class="small">Live Input (Real-time detection)</div>
+          <textarea id="liveInput" rows="6" placeholder="Type or paste text here to detect PII in real time..."></textarea>
+          <div style="margin-top:8px;display:flex;gap:8px;align-items:center">
+            <label class="switch small"><input type="checkbox" id="maskToggle"> Mask PII</label>
+            <label class="switch small"><input type="checkbox" id="autoSave"> Auto-save PDF on scan</label>
+            <label class="small">Debounce ms: <input type="text" id="debounceMs" value="400" style="width:60px;margin-left:6px"></label>
+          </div>
+
+          <div style="margin-top:12px" class="small">Files selected: <span id="fileCount">0</span></div>
+
+          <div class="dashboard">
+            <div class="dash-card small">Total Files: <strong id="totalFiles">0</strong></div>
+            <div class="dash-card small">Total PII Instances: <strong id="totalPII">0</strong></div>
+            <div class="dash-card small">Unique Types: <strong id="uniqueTypes">0</strong></div>
+          </div>
+
+          <div style="margin-top:10px" class="small">Export:</div>
+          <div style="margin-top:6px" class="toolbar">
+            <button class="btn" onclick="exportPDF()">Export PDF</button>
+            <button class="btn" onclick="exportCSV()">Export CSV</button>
+            <button class="btn" onclick="exportJSON()">Export JSON</button>
+          </div>
+        </div>
+
+        <div class="card panel" style="margin-top:12px">
+          <div class="small">Quick Actions</div>
+          <div style="margin-top:8px;display:flex;gap:8px">
+            <button class="btn secondary" onclick="maskResults(true)">Mask All</button>
+            <button class="btn secondary" onclick="maskResults(false)">Unmask</button>
+            <button class="btn" onclick="downloadReportTxt()">Save TXT Report</button>
+          </div>
+        </div>
+      </div>
+
+      <div>
+        <div class="card panel">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <div><strong>Results</strong> <span class="small" id="scanInfo">No scan yet</span></div>
+            <div class="small badge">OWASP-aware</div>
+          </div>
+
+          <div id="results" class="results">No scan performed yet.</div>
+        </div>
+
+        <div class="card panel">
+          <div class="small">Selected file list</div>
+          <div id="fileList" style="margin-top:8px"></div>
+        </div>
+      </div>
+    </div>
+
+    <footer class="card small">Tip: Use the drag area or the browse button to add multiple .txt files. Live typing shows immediate detection.</footer>
+  </div>
+
+<script>
+// Patterns (same as earlier but robust)
+const patterns = {
+  "Email": /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g,
+  "Phone": /\b[6-9]\d{9}\b/g,
+  "Aadhaar": /\b\d{4}\s\d{4}\s\d{4}\b/g,
+  "PAN": /\b[A-Z]{5}[0-9]{4}[A-Z]\b/g,
+  "Credit Card": /\b(?:\d{4}\s){3}\d{4}\b/g
+};
+
+let selectedFiles = [];
+let lastResults = null;
+let masked = false;
+
+// Drag & drop
+const drop = document.getElementById('dropZone');
+drop.addEventListener('dragover', e => { e.preventDefault(); drop.style.background='rgba(59,130,246,0.06)'; });
+drop.addEventListener('dragleave', e => { drop.style.background=''; });
+drop.addEventListener('drop', e => { e.preventDefault(); drop.style.background=''; handleFiles(e.dataTransfer.files); });
+
+function handleFiles(files){
+  selectedFiles = Array.from(files).filter(f => f.name.endsWith('.txt'));
+  document.getElementById('fileCount').textContent = selectedFiles.length;
+  document.getElementById('totalFiles').textContent = selectedFiles.length;
+  renderFileList();
+}
+
+function renderFileList(){
+  const el = document.getElementById('fileList'); el.innerHTML='';
+  selectedFiles.forEach((f,i)=>{
+    const row = document.createElement('div');
+    row.className='small';
+    row.textContent = `${i+1}. ${f.name} — ${Math.round(f.size/1024)} KB`;
+    el.appendChild(row);
+  });
+}
+
+// Read file content
+function readFileContent(file){
+  return new Promise((res, rej)=>{
+    const reader = new FileReader();
+    reader.onload = e => res(e.target.result);
+    reader.onerror = e => rej(e);
+    reader.readAsText(file);
+  });
+}
+
+// Scan one text
+function detectPII(text){
+  const out = {};
+  for(const key in patterns){
+    const matches = text.match(patterns[key]);
+    out[key] = matches ? matches.slice() : [];
+  }
+  return out;
+}
+
+function aggregateResults(listOfResults){
+  const agg = {};
+  let total=0;
+  for(const r of listOfResults){
+    for(const k in r){ if(!agg[k]) agg[k]=new Set(); r[k].forEach(x=>agg[k].add(x)); total+=r[k].length; }
+  }
+  const summary = {};
+  let uniqueTypes=0;
+  for(const k in agg){ summary[k] = Array.from(agg[k]); if(summary[k].length>0) uniqueTypes++; }
+  return {summary, total, uniqueTypes};
+}
+
+async function startScan(){
+  const outputs = [];
+  if(selectedFiles.length===0){ // fallback to liveInput
+    const text = document.getElementById('liveInput').value;
+    outputs.push(detectPII(text));
+  } else {
+    for(const f of selectedFiles){
+      const txt = await readFileContent(f);
+      outputs.push(detectPII(txt));
+    }
+  }
+  const agg = aggregateResults(outputs);
+  lastResults = agg.summary;
+  document.getElementById('totalPII').textContent = agg.total;
+  document.getElementById('uniqueTypes').textContent = agg.uniqueTypes;
+  displayResults(agg.summary);
+  if(document.getElementById('autoSave').checked){ exportPDF(); }
+}
+
+function displayResults(results){
+  const box = document.getElementById('results');
+  let output = `PII Detection Report\n====================\n\n`;
+  for(const k in results){
+    output += `${k}:\n`;
+    if(results[k].length>0){ results[k].forEach(v=>{ output += `  • ${masked?maskString(v):v}\n` }); }
+    else output += `  No instances found.\n`;
+    output += `\n`;
+  }
+  box.textContent = output;
+  document.getElementById('scanInfo').textContent = `Last scan: ${new Date().toLocaleString()}`;
+}
+
+function maskString(s){
+  // simple mask: keep first 2 and last 2 chars for shortish tokens
+  if(!s) return s;
+  if(s.length<=4) return '*'.repeat(s.length);
+  const a = s.slice(0,2);
+  const b = s.slice(-2);
+  return a + '*'.repeat(Math.max(4, s.length-4)) + b;
+}
+
+function maskResults(state){ masked = state; if(lastResults) displayResults(lastResults); }
+
+function clearAll(){ selectedFiles=[]; document.getElementById('fileList').innerHTML=''; document.getElementById('fileCount').textContent='0'; document.getElementById('totalFiles').textContent='0'; document.getElementById('totalPII').textContent='0'; document.getElementById('uniqueTypes').textContent='0'; document.getElementById('results').textContent='No scan performed yet.'; }
+
+// Exports
+async function exportPDF(){
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+  const text = document.getElementById('results').textContent || '';
+  const lines = doc.splitTextToSize(text, 170);
+  doc.setFontSize(10);
+  doc.text(lines, 10, 10);
+  doc.save('pii_report.pdf');
+}
+
+function exportCSV(){
+  if(!lastResults){ alert('No results to export'); return; }
+  let rows = ['Type,Value'];
+  for(const k in lastResults){ lastResults[k].forEach(v=> rows.push(`"${k}","${v.replace(/"/g,'""')}"`)) }
+  const csv = rows.join('\n');
+  downloadBlob(csv, 'text/csv', 'pii_report.csv');
+}
+
+function exportJSON(){
+  if(!lastResults){ alert('No results to export'); return; }
+  downloadBlob(JSON.stringify(lastResults, null, 2), 'application/json', 'pii_report.json');
+}
+
+function downloadBlob(content, mime, filename){
+  const blob = new Blob([content], {type:mime});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+}
+
+function downloadReportTxt(){ const txt = document.getElementById('results').textContent; downloadBlob(txt,'text/plain','pii_report.txt'); }
+
+// Theme toggle
+function toggleTheme(){ const root = document.body; const current = root.getAttribute('data-theme'); if(current==='dark'){ root.setAttribute('data-theme','light'); document.getElementById('themeBtn').textContent='Dark'; } else { root.setAttribute('data-theme','dark'); document.getElementById('themeBtn').textContent='Light'; } }
+
+// Real-time typing detection (debounced)
+let debounceTimer=null;
+document.getElementById('liveInput').addEventListener('input', (e)=>{
+  clearTimeout(debounceTimer);
+  const ms = parseInt(document.getElementById('debounceMs').value) || 400;
+  debounceTimer = setTimeout(()=>{
+    const text = e.target.value;
+    const res = detectPII(text);
+    lastResults = res; // for export
+    const agg = aggregateResults([res]);
+    document.getElementById('totalPII').textContent = agg.total;
+    document.getElementById('uniqueTypes').textContent = agg.uniqueTypes;
+    displayResults(res);
+  }, ms);
+});
+
+// allow pressing Enter on dropZone label to open file dialog
+document.getElementById('dropZone').addEventListener('click', ()=>document.getElementById('fileElem').click());
+
+// initial
+renderFileList();
+</script>
+</body>
+</html>

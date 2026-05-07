@@ -1,0 +1,54 @@
+Customer Records – Internal Use Only
+
+Name: Priyanshi Singhi
+Email: priya.singhi04@gmail.com
+Alternate Email: priyanshi_work@outlook.com
+
+Phone Numbers:
+Primary: 9876543210
+Secondary: 9123456789
+Office: 9876501234
+
+Aadhaar Details:
+Aadhaar: 1234 5678 9012
+Aadhaar (Father): 2345 6789 0123
+Aadhaar (Mother): 3456 7890 1234
+
+PAN Numbers:
+User PAN: ABCDE1234F
+Father PAN: PQRED6789K
+
+Credit Card Numbers:
+Primary Card: 4111 1111 1111 1111
+Backup Card: 5500 0000 0000 0004
+Temporary Card (old): 4000 1234 5678 9999
+
+Bank Account Related (should NOT match):
+Account No: 123456789012
+IFSC: SBIN0001234
+UPI: priya@oksbi
+
+Email Thread Content:
+"Hello, please find attached the user data. 
+Contact me at support-team123@gmail.com for more information."
+
+Random Text for Noise:
+ajksdh1289123-9123hjksahd
+EMAIL? test.example@domain
+Unrelated Number: 12345678
+ID: ABC-1234-XYZ
+Random Number: 9999999999
+
+Address:
+123, Green Circle Apartments,
+Malviya Nagar,
+Jaipur, Rajasthan, 302017
+
+Internal Notes:
+- Customer prefers communication over email.
+- Previous data breach investigation attached.
+- Check logs for unusual access attempts.
+- Ensure PII masking before exporting reports.
+
+Security Disclaimer:
+Do not share this document outside the security team.

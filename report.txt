@@ -1,0 +1,31 @@
+PII Detection Report
+====================
+
+Email:
+  - priya.singhi04@gmail.com
+  - priyanshi_work@outlook.com
+  - support-team123@gmail.com
+
+Phone:
+  - 9876543210
+  - 9123456789
+  - 9876501234
+  - 9999999999
+
+Aadhaar:
+  - 1234 5678 9012
+  - 2345 6789 0123
+  - 3456 7890 1234
+  - 4111 1111 1111
+  - 5500 0000 0000
+  - 4000 1234 5678
+
+PAN:
+  - ABCDE1234F
+  - PQRED6789K
+
+Credit Card:
+  - 4111 1111 1111 1111
+  - 5500 0000 0000 0004
+  - 4000 1234 5678 9999
+
